@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wall-web
+spec:
+  selector:
+    matchLabels:
+      app: wall-web
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: wall-web
+    spec:
+      securityContext: 
+        runAsNonRoot: true
+      containers:     
+        - name: wall
+          image: ghcr.io/victoriam-cyber/the-wall1:v2
+          imagePullPolicy: Always         
+          ports:
+          - containerPort: 8080
+            protocol: TCP
+          envFrom:
+          - configMapRef:
+             name: wall-web-config
+          env:
+          - name: DB_USER
+            valueFrom:
+            secretKeyRef:
+              name: wall-db-secret
+              key: DB_USER
+          - name: DB_PASSWORD
+            valueFrom:
+             secretKeyRef:
+              name: wall-db-secret
+              key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3  
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+             drop:
+             - ALL
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      terminationGracePeriodSeconds: 30
